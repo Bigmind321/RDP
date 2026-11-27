@@ -1,20 +1,23 @@
 
-name: Tailscale Connection Test
+# Enable Remote Desktop
+Set-ItemProperty `
+  -Path "HKLM:\SYSTEM\CurrentControlSet\Control\Terminal Server" `
+  -Name "fDenyTSConnections" -Value 0
 
-on:
-  workflow_dispatch:
+# Keep Network Level Authentication enabled
+Set-ItemProperty `
+  -Path "HKLM:\SYSTEM\CurrentControlSet\Control\Terminal Server\WinStations\RDP-Tcp" `
+  -Name "UserAuthentication" -Value 1
 
-jobs:
-  connect:
-    runs-on: ubuntu-latest
+# Enable Remote Desktop firewall rules
+Enable-NetFirewallRule -DisplayGroup "Remote Desktop"
 
-    steps:
-      - name: Connect to Tailscale
-        uses: tailscale/github-action@v4
-        with:
-          authkey: ${{ secrets.TS_AUTHKEY }}
-
-      - name: Check Tailscale
-        run: |
-          tailscale status
-          tailscale ip -4
+# Restrict RDP access to Tailscale IP range
+New-NetFirewallRule `
+  -DisplayName "RDP over Tailscale" `
+  -Direction Inbound `
+  -Protocol TCP `
+  -LocalPort 3389 `
+  -RemoteAddress "100.64.0.0/10" `
+  -Action Allow `
+  -Profile Any
